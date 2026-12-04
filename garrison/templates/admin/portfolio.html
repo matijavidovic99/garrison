@@ -1,0 +1,160 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ pf.name }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+{% endblock %}
+{% block body %}
+{% set scored = rows | selectattr('score') | list %}
+<div class="head">
+  <div><p class="eyebrow">{{ 'Free site score' if pf.kind == 'free_score' else 'Portfolio' }}</p><h1>{{ pf.name }}</h1>
+    <p class="muted small">{{ pf.client or '' }}{% if pf.prepared_for %} · prepared for {{ pf.prepared_for }}{% endif %}{% if pf.contact_email %} · {{ pf.contact_email }}{% endif %}</p></div>
+</div>
+
+<section class="panel">
+  <p class="eyebrow">Workflow</p>
+  <div class="actions">
+    <form method="post" action="{{ url_for('console.portfolio_geocode', pid=pf.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" type="submit">1 · Locate addresses</button></form>
+    <form method="post" action="{{ url_for('console.portfolio_score', pid=pf.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" type="submit">2 · Score</button></form>
+    <form method="post" action="{{ url_for('console.portfolio_riskfile', pid=pf.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" type="submit">3 · Generate Risk File</button></form>
+  </div>
+  <p class="muted small" style="margin-top:10px">Then open the PDF, read it, and send it from the Risk Files panel below.</p>
+</section>
+
+<div class="grid">
+  <section class="panel" style="min-width:0">
+    <h2>Map</h2>
+    <div id="map" class="map"></div>
+    <p class="muted small" style="margin-top:8px">Map tiles © OpenStreetMap contributors.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Risk Files</h2>
+    {% if files %}
+      {% for f in files %}
+      <div style="border-bottom:1px solid var(--line);padding:10px 0">
+        <p><b>{{ f.created_at[:16].replace('T',' ') }}</b>
+          {% if f.data_source in ('sample','mixed','none') %}<span class="pill sample">sample data</span>{% endif %}
+          {% if f.sent_at %}<span class="pill sent">sent to {{ f.sent_to }}</span>{% endif %}</p>
+        <div class="actions">
+          <a class="btn small ghost" href="{{ url_for('console.riskfile_pdf', fid=f.id) }}" target="_blank">Open PDF</a>
+          <a class="btn small ghost" href="{{ url_for('console.riskfile_csv', fid=f.id) }}">Data CSV</a>
+        </div>
+        {% if f.data_source not in ('sample','mixed','none') and loop.first %}
+        <details style="margin-top:10px"><summary>Send by email</summary>
+          <form method="post" action="{{ url_for('console.riskfile_send', fid=f.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label for="to{{ f.id }}">To</label><input id="to{{ f.id }}" name="to" type="email" value="{{ pf.contact_email or '' }}" required>
+            <label for="m{{ f.id }}">Message (optional, a standard note is used if empty)</label><textarea id="m{{ f.id }}" name="message"></textarea>
+            <label class="check"><input type="checkbox" name="checked" value="1"> I have read this file and it is right</label>
+            <p style="margin-top:10px"><button class="btn" type="submit">Send</button></p>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}<p class="muted">None yet. Score the sites, then generate one.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel scroll">
+  <div class="head" style="margin-bottom:8px"><h2 style="margin:0">Sites ({{ rows|length }})</h2>
+    <a class="btn small ghost" href="{{ url_for('console.portfolio_export', pid=pf.id) }}">Export CSV</a></div>
+  {% if rows %}
+  <table>
+    <thead><tr><th>Site</th><th>Index</th><th class="num">T</th><th class="num">A</th><th class="num">J</th><th class="num">C</th></tr></thead>
+    {% for r in rows if r.score %}
+      {% set d = r.score.details %}
+      <tr><td><a href="{{ url_for('console.site', sid=r.site.id) }}"><b>{{ r.site.ref }}</b> {{ r.site.name or r.site.address or '' }}</a>
+          {% if r.score.data_source in ('sample','mixed') %}<br><span class="pill sample">sample</span>{% endif %}</td>
+        <td><b class="num">{{ '%.0f' % r.score.idx }}</b> <span class="pill {{ d.band }}">{{ d.band }}</span></td>
+        <td class="num">{{ '%.0f' % d.drivers.t }}</td><td class="num">{{ '%.0f' % d.drivers.a }}</td>
+        <td class="num">{{ '%.0f' % d.drivers.j }}</td><td class="num">{{ '%.0f' % d.drivers.c }}</td></tr>
+    {% endfor %}
+    {% for r in rows if not r.score %}
+      <tr><td><a href="{{ url_for('console.site', sid=r.site.id) }}"><b>{{ r.site.ref }}</b> {{ r.site.name or r.site.address or '' }}</a></td>
+        <td colspan="5" class="muted small">{{ 'Not located yet' if r.site.lat is none else 'Not scored yet' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No sites yet. Upload a schedule or add one below.</p>{% endif %}
+</section>
+
+<div class="grid">
+  <section class="panel">
+    <h2>Upload a schedule</h2>
+    <p class="muted small">CSV or Excel. Needs an address column, or lat and lon. Other columns are optional. <a href="{{ url_for('console.template') }}">Download the template</a>.</p>
+    <form method="post" action="{{ url_for('console.portfolio_upload', pid=pf.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="file" name="file" accept=".csv,.xlsx,.xlsm" required style="margin:8px 0">
+      <p><button class="btn" type="submit">Upload</button></p>
+    </form>
+  </section>
+
+  <section class="panel">
+    <details><summary>Add one site</summary>
+    <form method="post" action="{{ url_for('console.site_add', pid=pf.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="row2">
+        <div><label>Ref</label><input name="ref" type="text" placeholder="S01"></div>
+        <div><label>Name</label><input name="name" type="text"></div>
+      </div>
+      <label>Address</label><input name="address" type="text" placeholder="Street, city, country">
+      <div class="row2">
+        <div><label>Country</label><input name="country" type="text"></div>
+        <div><label>Asset type</label><select name="asset_type">{% for t in asset_types %}<option>{{ t }}</option>{% endfor %}</select></div>
+        <div><label>Latitude (optional)</label><input name="lat" type="text" inputmode="decimal"></div>
+        <div><label>Longitude (optional)</label><input name="lon" type="text" inputmode="decimal"></div>
+        <div><label>Insured value, EUR</label><input name="tiv" type="text" inputmode="decimal" placeholder="25m"></div>
+        <div><label>BI value, EUR</label><input name="bi" type="text" inputmode="decimal"></div>
+        <div><label>Headcount</label><input name="headcount" type="text" inputmode="numeric"></div>
+        <div><label>Visibility</label><select name="visibility"><option>low</option><option selected>medium</option><option>high</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" name="near_sensitive" value="1"> Near a government, diplomatic, energy or military target</label>
+      <label class="check"><input type="checkbox" name="symbolic" value="1"> Flagship, foreign-owned or politically symbolic</label>
+      <label>Controls declared by the client</label><textarea name="controls_declared"></textarea>
+      <p style="margin-top:10px"><button class="btn" type="submit">Add site</button></p>
+    </form>
+    </details>
+  </section>
+
+  <section class="panel">
+    <details><summary>Edit portfolio details</summary>
+      <form method="post" action="{{ url_for('console.portfolio_edit', pid=pf.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Name</label><input name="name" type="text" value="{{ pf.name }}">
+        <label>Client</label><input name="client" type="text" value="{{ pf.client or '' }}">
+        <label>Prepared for</label><input name="prepared_for" type="text" value="{{ pf.prepared_for or '' }}">
+        <label>Contact email</label><input name="contact_email" type="email" value="{{ pf.contact_email or '' }}">
+        <p style="margin-top:10px"><button class="btn" type="submit">Save</button></p>
+      </form>
+      <form method="post" action="{{ url_for('console.portfolio_delete', pid=pf.id) }}" onsubmit="return confirm('Delete this portfolio, its sites, scores and Risk Files?')">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger small" type="submit">Delete portfolio</button>
+      </form>
+    </details>
+  </section>
+</div>
+
+<script>
+window.addEventListener('load', function () {
+  var pts = {{ map_points | safe }};
+  var el = document.getElementById('map');
+  if (!window.L) { el.innerHTML = '<p class="muted small" style="padding:12px">Map could not load.</p>'; return; }
+  var map = L.map(el, { scrollWheelZoom: false });
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+  var colours = { Low: '#5B8C6A', Guarded: '#8A9A5B', Moderate: '#C9A43B', Elevated: '#C9772B', Severe: '#A3352B' };
+  var bounds = [];
+  pts.forEach(function (p) {
+    var m = L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 2, fillOpacity: .95,
+      fillColor: colours[p.band] || '#4F5170' }).addTo(map);
+    var label = document.createElement('div');
+    var a = document.createElement('a'); a.href = p.url; a.textContent = p.ref + ' ' + p.name;
+    label.appendChild(a);
+    label.appendChild(document.createElement('br'));
+    label.appendChild(document.createTextNode(p.idx === null ? 'Not scored' : ('Index ' + Math.round(p.idx) + ' · ' + p.band)));
+    m.bindPopup(label);
+    bounds.push([p.lat, p.lon]);
+  });
+  if (bounds.length) { map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 }); } else { map.setView([36.5, 28], 4); }
+});
+</script>
+{% endblock %}

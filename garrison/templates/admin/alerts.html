@@ -1,0 +1,18 @@
+{% extends "admin/base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block body %}
+<div class="head"><div><p class="eyebrow">Monitoring</p><h1>Alerts</h1>
+  <p class="muted small">Raised by the nightly run. Read them before telling any client.</p></div></div>
+<section class="panel scroll">
+{% if rows %}
+<table>
+  <thead><tr><th>Site</th><th>Alert</th><th>Date</th></tr></thead>
+  {% for a in rows %}
+  <tr><td><a href="{{ url_for('console.portfolio', pid=a.portfolio_id) }}">{{ a.pname }}</a><br><span class="small">{{ a.ref }} {{ a.name or a.address or '' }}</span></td>
+      <td><span class="pill {{ 'Elevated' if a.kind == 'incident_nearby' else 'new' }}">{{ 'incident' if a.kind == 'incident_nearby' else 'score move' }}</span><br><span class="small">{{ a.message }}</span></td>
+      <td class="muted small">{{ a.created_at[:10] }}</td></tr>
+  {% endfor %}
+</table>
+{% else %}<p class="muted">No alerts yet.</p>{% endif %}
+</section>
+{% endblock %}

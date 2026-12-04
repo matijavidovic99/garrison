@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Console{% endblock %} — Garrison</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/console.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="{{ url_for('console.dashboard') }}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 4H44V44H28V24H20V44H4Z"/></svg>GARRISON</a>
+    {% set ep = request.endpoint or '' %}
+    <nav class="nav" aria-label="Console">
+      <a href="{{ url_for('console.dashboard') }}" class="{{ 'on' if ep == 'console.dashboard' }}">Today</a>
+      <a href="{{ url_for('console.requests_list') }}" class="{{ 'on' if 'request' in ep }}">Requests</a>
+      <a href="{{ url_for('console.portfolios') }}" class="{{ 'on' if 'portfolio' in ep or 'site' in ep }}">Portfolios</a>
+      <a href="{{ url_for('console.alerts') }}" class="{{ 'on' if ep == 'console.alerts' }}">Alerts</a>
+      <a href="{{ url_for('console.data') }}" class="{{ 'on' if 'data' in ep }}">Data</a>
+    </nav>
+    <form method="post" action="{{ url_for('console.logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="linkbtn" type="submit">Sign out</button></form>
+  </div>
+</header>
+{% if data_source in ('sample', 'mixed') %}
+<div class="banner"><div><b>Sample data loaded.</b> Scores and Risk Files are for testing only and cannot be sent.</div></div>
+{% elif data_source == 'none' %}
+<div class="banner"><div><b>No incident data loaded.</b> Load ACLED (or sample data) on the Data page before scoring.</div></div>
+{% endif %}
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

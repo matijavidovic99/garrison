@@ -1,0 +1,51 @@
+{% extends "admin/base.html" %}
+{% block title %}Today{% endblock %}
+{% block body %}
+<div class="head"><div><p class="eyebrow">Today</p><h1>Console</h1></div>
+  <div class="actions"><a class="btn" href="{{ url_for('console.requests_list') }}">Review requests</a><a class="btn ghost" href="{{ url_for('console.portfolios') }}">New portfolio</a></div>
+</div>
+
+<div class="stats">
+  <div class="stat"><b>{{ stats.new_requests }}</b><span>New score requests</span></div>
+  <div class="stat"><b>{{ stats.portfolios }}</b><span>Portfolios</span></div>
+  <div class="stat"><b>{{ stats.sites }}</b><span>Sites</span></div>
+  <div class="stat"><b>{{ stats.alerts_7d }}</b><span>Alerts, last 7 days</span></div>
+  <div class="stat"><b>{{ '{:,}'.format(stats.incidents) }}</b><span>Incidents loaded ({{ data_source }})</span></div>
+</div>
+
+<div class="grid">
+  <section class="panel">
+    <h2>Latest requests</h2>
+    {% if requests %}
+    <table>
+      {% for r in requests %}
+      <tr><td><b>{{ r.address }}</b><br><span class="muted small">{{ r.email }} · {{ r.created_at[:10] }}</span></td>
+          <td style="text-align:right"><span class="pill {{ r.status }}">{{ r.status }}</span></td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No requests yet. They appear here when someone uses the free score form on the site.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Latest alerts</h2>
+    {% if alerts %}
+    <table>
+      {% for a in alerts %}
+      <tr><td><a href="{{ url_for('console.portfolio', pid=a.portfolio_id) }}">{{ a.ref }} {{ a.name or '' }}</a><br><span class="small">{{ a.message }}</span></td>
+          <td class="muted small" style="text-align:right">{{ a.created_at[:10] }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No alerts. The nightly run raises one when a score moves 5+ points or a serious incident lands within 5 km of a site.</p>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>System</h2>
+    <table>
+      <tr><td class="muted">ACLED</td><td>{{ 'Connected' if cfg.acled_configured else 'Not set up' }}</td></tr>
+      <tr><td class="muted">Last ACLED download</td><td>{{ (last_ingest or 'Never')[:16].replace('T', ' ') }}</td></tr>
+      <tr><td class="muted">Last nightly run</td><td>{{ (last_nightly or 'Never')[:16].replace('T', ' ') }}</td></tr>
+      <tr><td class="muted">Email sending</td><td>{{ 'Set up' if cfg.smtp_configured else 'Not set up (notifications are only logged)' }}</td></tr>
+    </table>
+  </section>
+</div>
+{% endblock %}

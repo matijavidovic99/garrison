@@ -1,0 +1,111 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ s.ref }} {{ s.name or '' }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+{% endblock %}
+{% block body %}
+<div class="head">
+  <div><p class="eyebrow"><a href="{{ url_for('console.portfolio', pid=pf.id) }}">{{ pf.name }}</a> · {{ s.ref }}</p>
+    <h1>{{ s.name or s.address or 'Site' }}</h1>
+    <p class="muted small">{{ s.address or '' }}{% if s.lat is not none %} · {{ '%.5f' % s.lat }}, {{ '%.5f' % s.lon }}{% endif %}</p></div>
+</div>
+
+{% if sc %}
+{% set d = sc.details %}
+<div class="grid">
+  <section class="panel">
+    <p class="eyebrow">Garrison Index v{{ sc.index_version }} · {{ sc.computed_at[:10] }}
+      {% if sc.data_source in ('sample','mixed') %}<span class="pill sample">sample data</span>{% endif %}</p>
+    <p><span class="big">{{ '%.0f' % sc.idx }}</span> <span class="muted">/ 100</span> &nbsp;<span class="pill {{ d.band }}">{{ d.band }}</span></p>
+    <table class="drivers">
+      {% for k, name, w in [('t','Threat environment',40),('a','Asset profile',20),('j','Jurisdiction',20),('c','Concentration',20)] %}
+      <tr><td style="width:55%">{{ name }} <span class="muted small">{{ w }}%</span><div class="bar"><i style="width:{{ d.drivers[k] }}%"></i></div></td>
+          <td class="num"><b>{{ '%.0f' % d.drivers[k] }}</b></td></tr>
+      {% endfor %}
+    </table>
+    {% if d.flags %}<div style="margin-top:12px">{% for f in d.flags %}<p class="small muted">· {{ f }}</p>{% endfor %}</div>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Threat picture</h2>
+    {% set th = d.threat %}
+    <table>
+      <tr><th></th><th class="num">12 months</th><th class="num">36 months</th></tr>
+      <tr><td>Within 1 km</td><td class="num">{{ th.incidents_12m['1km'] }}</td><td class="num">{{ th.incidents_36m['1km'] }}</td></tr>
+      <tr><td>1–5 km</td><td class="num">{{ th.incidents_12m['5km'] }}</td><td class="num">{{ th.incidents_36m['5km'] }}</td></tr>
+      <tr><td>5–25 km</td><td class="num">{{ th.incidents_12m['25km'] }}</td><td class="num">{{ th.incidents_36m['25km'] }}</td></tr>
+    </table>
+    <p class="small" style="margin-top:10px">Violent incidents within 5 km, last 12 months: <b>{{ th.violent_12m_within_5km }}</b><br>
+      Trend vs prior 12 months: <b>{{ 'n/a' if th.trend_12m_pct is none else ('%+d%%' % th.trend_12m_pct) }}</b></p>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Incidents within 25 km (top {{ (d.threat.points|length) if d.threat.points|length < 200 else 200 }} by weight)</h2>
+  <div id="map" class="map"></div>
+  <p class="muted small" style="margin-top:8px">Internal view. Clients see counts and maps in the Risk File, not event lists. Tiles © OpenStreetMap contributors.</p>
+</section>
+
+<div class="grid">
+  <section class="panel">
+    <h2>Recommended controls</h2>
+    {% for c in d.controls %}<p><b>{{ c.title }}</b> <span class="muted small">· {{ c.driver }}</span><br><span class="small">{{ c.detail }}</span></p>{% else %}<p class="muted">No driver above 35.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <h2>Score history</h2>
+    <table>{% for h in history %}<tr><td class="muted small">{{ h.computed_at[:16].replace('T',' ') }}</td><td class="num"><b>{{ '%.0f' % h.idx }}</b></td><td class="small muted">{{ h.data_source }}</td></tr>{% endfor %}</table>
+  </section>
+</div>
+{% else %}
+<section class="panel"><p class="muted">Not scored yet. {{ 'Add coordinates below, or use Locate addresses on the portfolio page.' if s.lat is none else 'Use Score on the portfolio page.' }}</p></section>
+{% endif %}
+
+<section class="panel">
+  <h2>Site details</h2>
+  <form method="post" action="{{ url_for('console.site_update', sid=s.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="row2">
+      <div><label>Ref</label><input name="ref" type="text" value="{{ s.ref or '' }}"></div>
+      <div><label>Name</label><input name="name" type="text" value="{{ s.name or '' }}"></div>
+    </div>
+    <label>Address</label><input name="address" type="text" value="{{ s.address or '' }}">
+    <div class="row2">
+      <div><label>Country (as ACLED names it)</label><input name="country" type="text" value="{{ s.country or '' }}"></div>
+      <div><label>Asset type</label><select name="asset_type">{% for t in asset_types %}<option {{ 'selected' if t == s.asset_type }}>{{ t }}</option>{% endfor %}</select></div>
+      <div><label>Latitude</label><input name="lat" type="text" inputmode="decimal" value="{{ s.lat if s.lat is not none else '' }}"></div>
+      <div><label>Longitude</label><input name="lon" type="text" inputmode="decimal" value="{{ s.lon if s.lon is not none else '' }}"></div>
+      <div><label>Insured value, EUR</label><input name="tiv" type="text" inputmode="decimal" value="{{ '%.0f' % s.tiv if s.tiv else '' }}"></div>
+      <div><label>BI value, EUR</label><input name="bi" type="text" inputmode="decimal" value="{{ '%.0f' % s.bi if s.bi else '' }}"></div>
+      <div><label>Headcount</label><input name="headcount" type="text" inputmode="numeric" value="{{ s.headcount or '' }}"></div>
+      <div><label>Visibility</label><select name="visibility">{% for v in ['low','medium','high'] %}<option {{ 'selected' if v == s.visibility }}>{{ v }}</option>{% endfor %}</select></div>
+    </div>
+    <label class="check"><input type="checkbox" name="near_sensitive" value="1" {{ 'checked' if s.near_sensitive }}> Near a government, diplomatic, energy or military target</label>
+    <label class="check"><input type="checkbox" name="symbolic" value="1" {{ 'checked' if s.symbolic }}> Flagship, foreign-owned or politically symbolic</label>
+    <label>Controls declared by the client</label><textarea name="controls_declared">{{ s.controls_declared or '' }}</textarea>
+    <div class="actions" style="margin-top:12px"><button class="btn" type="submit">Save and re-score</button></div>
+  </form>
+  <form method="post" action="{{ url_for('console.site_delete', sid=s.id) }}" onsubmit="return confirm('Delete this site?')" style="margin-top:12px">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger small" type="submit">Delete site</button>
+  </form>
+</section>
+
+{% if sc %}
+<script>
+window.addEventListener('load', function () {
+  var pts = {{ points | safe }};
+  var el = document.getElementById('map');
+  if (!window.L) { el.innerHTML = '<p class="muted small" style="padding:12px">Map could not load.</p>'; return; }
+  var map = L.map(el, { scrollWheelZoom: false }).setView([{{ s.lat }}, {{ s.lon }}], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+  [1, 5].forEach(function (r) { L.circle([{{ s.lat }}, {{ s.lon }}], { radius: r * 1000, color: '#4F5170', weight: 1, dashArray: '4 4', fill: false }).addTo(map); });
+  pts.forEach(function (p) {
+    var col = p.sev >= 0.8 ? '#A3352B' : (p.sev >= 0.3 ? '#C9A43B' : '#9FA2CF');
+    L.circleMarker([p.lat, p.lon], { radius: p.sev >= 0.8 ? 6 : 4, color: col, weight: 0, fillOpacity: .8, fillColor: col })
+      .bindPopup((function () { var e = document.createElement('span'); e.textContent = p.type + ' · ' + p.date + ' · ' + p.km + ' km'; return e; })()).addTo(map);
+  });
+  L.marker([{{ s.lat }}, {{ s.lon }}]).addTo(map);
+});
+</script>
+{% endif %}
+{% endblock %}

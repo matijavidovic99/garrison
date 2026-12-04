@@ -1,0 +1,64 @@
+{% extends "admin/base.html" %}
+{% block title %}Data{% endblock %}
+{% block body %}
+<div class="head"><div><p class="eyebrow">Sources</p><h1>Data</h1></div></div>
+
+<div class="grid">
+  <section class="panel">
+    <h2>ACLED</h2>
+    {% if cfg.acled_configured %}
+      <p>Connected as <b>{{ cfg.ACLED_EMAIL }}</b>. {{ cfg.ACLED_COUNTRIES|length }} countries, {{ cfg.ACLED_HISTORY_MONTHS }} months of history.</p>
+    {% else %}
+      <p class="muted">Not set up. When the licence is signed, add <b>ACLED_EMAIL</b> and <b>ACLED_PASSWORD</b> in the hosting settings, restart, and press Download.</p>
+    {% endif %}
+    <p class="small muted">Last download: {{ (last_ingest or 'never')[:16].replace('T',' ') }}{% if last_count is not none %} · {{ last_count }} events{% endif %}</p>
+    <div class="actions">
+      <form method="post" action="{{ url_for('console.data_ingest') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" type="submit" {{ 'disabled' if not cfg.acled_configured }}>Download from ACLED</button></form>
+      <form method="post" action="{{ url_for('console.data_nightly') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" type="submit">Run nightly job now</button></form>
+    </div>
+    {% if job %}
+    <div style="margin-top:14px" class="small">
+      <p><b>Last job:</b> {{ job.job }} · {{ job.state }} · {{ job.at[:16].replace('T',' ') }}</p>
+      {% if job.error %}<p style="color:var(--warn)">{{ job.error }}</p>{% endif %}
+      {% if job.result %}<p class="muted">{{ job.result }}</p>{% endif %}
+      {% if job.log %}<details><summary>Log</summary><pre style="white-space:pre-wrap;font-size:12px">{{ job.log|join('\n') }}</pre></details>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Sample data</h2>
+    <p class="muted small">Synthetic incidents around 12 Eastern Med, Gulf and Balkan cities, for testing the product before the licence. Anything scored on them is marked SAMPLE and can't be sent. Real ACLED data removes them automatically.</p>
+    <div class="actions">
+      <form method="post" action="{{ url_for('console.data_sample') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" type="submit">Load sample data</button></form>
+      <form method="post" action="{{ url_for('console.data_sample_clear') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger" type="submit">Remove sample data</button></form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Political stability (optional)</h2>
+    <p class="muted small">Improves the Jurisdiction driver. Upload a CSV with columns <b>country, percentile</b> (0 = least stable, 100 = most), e.g. from the World Bank's Worldwide Governance Indicators, "Political Stability and Absence of Violence" percentile rank. Use ACLED's country names.</p>
+    <form method="post" action="{{ url_for('console.data_jurisdiction') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Source name (shown in Risk Files)</label><input name="source" type="text" value="World Bank WGI political stability">
+      <input type="file" name="file" accept=".csv" required style="margin:10px 0">
+      <p><button class="btn ghost" type="submit">Upload</button></p>
+    </form>
+    {% if juris %}<details><summary>{{ juris|length }} countries loaded</summary>
+      <table>{% for j in juris %}<tr><td>{{ j.country }}</td><td class="num">{{ '%.0f' % j.stability_percentile }}</td></tr>{% endfor %}</table></details>{% endif %}
+  </section>
+</div>
+
+<section class="panel scroll">
+  <h2>Incidents loaded</h2>
+  {% if by_country %}
+  <table><thead><tr><th>Country</th><th>Source</th><th class="num">Incidents</th><th>Latest</th></tr></thead>
+  {% for r in by_country %}<tr><td>{{ r.country }}</td><td>{% if r.source == 'sample' %}<span class="pill sample">sample</span>{% else %}{{ r.source }}{% endif %}</td><td class="num">{{ '{:,}'.format(r.n) }}</td><td class="muted small">{{ r.latest }}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="muted">Nothing loaded.</p>{% endif %}
+</section>
+
+{% if last_nightly %}
+<section class="panel small"><h2>Last nightly run</h2><p class="muted">{{ last_nightly }}</p></section>
+{% endif %}
+{% endblock %}

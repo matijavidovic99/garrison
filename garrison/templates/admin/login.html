@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in — Garrison</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/console.css">
+</head>
+<body style="background:#0D0E33;color:#fff">
+<div class="login">
+  <p class="eyebrow" style="color:#C9CAE6">Garrison console</p>
+  <h1 style="margin-bottom:24px">Sign in</h1>
+  {% if error %}<div class="flash warn" style="color:#14152E">{{ error }}</div>{% endif %}
+  <form method="post">
+    <label for="pw" style="color:#C9CAE6">Password</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+    <p style="margin-top:16px"><button class="btn" type="submit" style="background:#fff;color:#0D0E33;width:100%">Sign in</button></p>
+  </form>
+</div>
+</body>
+</html>

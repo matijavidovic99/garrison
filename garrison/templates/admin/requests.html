@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% block title %}Requests{% endblock %}
+{% block body %}
+<div class="head"><div><p class="eyebrow">Free site scores</p><h1>Requests</h1>
+  <p class="muted small">Score each request, check the result, generate the Risk File and send it within 48 hours.</p></div></div>
+
+<section class="panel scroll">
+{% if rows %}
+<table>
+  <thead><tr><th>Request</th><th>Status</th><th></th></tr></thead>
+  {% for r in rows %}
+  <tr>
+    <td><b>{{ r.address }}</b><br>
+      <span class="muted small">{{ r.asset_type or 'other' }} · <a href="mailto:{{ r.email }}">{{ r.email }}</a> · {{ r.created_at[:16].replace('T',' ') }}</span></td>
+    <td><span class="pill {{ r.status }}">{{ r.status }}</span></td>
+    <td>
+      <div class="actions">
+        {% if r.portfolio_id %}
+          <a class="btn small ghost" href="{{ url_for('console.portfolio', pid=r.portfolio_id) }}">Open</a>
+        {% else %}
+          <form method="post" action="{{ url_for('console.request_score', rid=r.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" type="submit">Locate and score</button></form>
+        {% endif %}
+        {% if r.status != 'rejected' %}
+        <form method="post" action="{{ url_for('console.request_status', rid=r.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="rejected"><button class="btn small danger" type="submit">Reject</button></form>
+        {% endif %}
+      </div>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">No requests yet.</p>
+{% endif %}
+</section>
+{% endblock %}
