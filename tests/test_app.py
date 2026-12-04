@@ -7,7 +7,9 @@ from tests.conftest import login
 
 def test_public_site_and_assets(client):
     r = client.get("/")
-    assert r.status_code == 200 and b"The risk file underwriters" in r.data
+    assert r.status_code == 200 and b"scored on" in r.data
+    for page in ("/terms.html", "/private-clients.html"):
+        assert client.get(page).status_code == 200
     assert client.get("/styles.css").status_code == 200
     assert client.get("/privacy.html").status_code == 200
     assert "Set-Cookie" not in r.headers  # no cookies for public visitors

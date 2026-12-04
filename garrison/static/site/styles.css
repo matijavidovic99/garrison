@@ -543,3 +543,8 @@ section[id] { scroll-margin-top: 0; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .form-done { font-size: 20px; line-height: 1.4; color: var(--ink); }
 .btn[disabled] { opacity: .6; cursor: progress; }
+
+.footer-links { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.footer-links a { border-bottom: 1px solid rgba(255,255,255,.3); }
+.form-note a { border-bottom: 1px solid var(--line); }
+.score-form { background: var(--white); }
